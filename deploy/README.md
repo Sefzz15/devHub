@@ -106,7 +106,7 @@ docker compose down                 # stop (keeps the DB volume)
 
 ## Troubleshooting
 
-- **Frontend build fails on a bundle-size budget** — three.js/p5/apexcharts can push the
+- **Frontend build fails on a bundle-size budget** — three.js and apexcharts can push the
   initial bundle over the 2 MB error budget in `angular.json`. Raise `maximumError` there if so.
 - **Backend can't reach the DB** — it retries for ~30s on boot; if it still fails, check
   `MYSQL_ROOT_PASSWORD` matches in `.env` and `docker compose logs mysql`.

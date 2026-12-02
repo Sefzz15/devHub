@@ -2,7 +2,7 @@
 
 A single-page **Angular 21** hub that bundles several self-contained feature pages — auth, an admin/shop back office, real-time chat, a 3D Rubik's cube with an autosolver, a "Now Playing" cinema board, and more — behind a shared navbar and a token-based login.
 
-State is built on **Angular signals**, the UI uses **Angular Material**, and the app is **SSR-ready** (Angular SSR + Express).
+State is built on **Angular signals**, the UI uses **Angular Material**, and the app runs **zoneless** with fully standalone components.
 
 ## Features
 
@@ -24,18 +24,19 @@ All feature routes are protected by `AuthGuard`; unauthenticated users are redir
 
 ## Tech stack
 
-- **Angular 21** (signals, standalone-free `NgModule` setup) + **Angular CLI**
+- **Angular 21** (signals, standalone components, zoneless change detection) + **Angular CLI**
 - **Angular Material** + CDK
 - **Three.js** — 3D Rubik's cube rendering
 - **@microsoft/signalr** — real-time chat
 - **ApexCharts** (`ng-apexcharts`) — dashboard charts
-- **Angular SSR + Express** — server-side rendering
 - **node-html-parser** — cinema scraper (dev tooling)
 
 ## Prerequisites
 
 - **Node.js** (LTS) and npm
-- A running **backend API** for auth and data (the app expects it at `https://localhost:5000/api` — see `src/services/auth.service.ts`)
+- A running **backend API** for auth and data. The app calls relative URLs
+  (`/api`, `/chatHub`); in development `proxy.conf.json` forwards them to
+  `https://localhost:5000` and `:5001`, and in production Caddy reverse-proxies them.
 
 ## Getting started
 
@@ -52,9 +53,7 @@ The dev server reloads automatically on source changes.
 npm start                    # ng serve (dev server)
 npm run build                # production build → dist/
 npm run watch                # rebuild on change (development config)
-npm test                     # unit tests via Karma
 npm run scrape:cinema        # refresh the Cinema page's film data
-npm run serve:ssr:devHub-app # serve the SSR build (after npm run build)
 ```
 
 ## Cinema data
@@ -82,10 +81,11 @@ If one source fails the other is still written, but the run aborts if both come 
 src/
   app/
     components/      # one folder per feature page (see table above)
-    app-routing.module.ts
-    app.module.ts
+    app.config.ts      # application providers (router, http, zoneless)
+    app.routes.ts      # route table
   services/          # auth, session, notifications, http interceptor, guards, …
   interfaces/        # shared TypeScript models (IFilm, IUser, IProduct, …)
+  translations/      # en/el string table
 tools/
   scrape-cinema.mjs  # generates cinema/films.data.ts
 ```
@@ -100,11 +100,8 @@ Build artifacts are written to `dist/`. The production build optimizes for perfo
 
 ## Testing
 
-```bash
-npm test
-```
-
-Unit tests run with the [Karma](https://karma-runner.github.io) runner. No e2e framework is configured by default.
+There are currently no tests. The Karma runner was removed, so `npm test` fails
+until a runner is configured — `@angular/build:unit-test` (Vitest) is available.
 
 ## Additional resources
 
