@@ -34,10 +34,47 @@
 }
 
 /* ===== Stats grid ===== */
-.stats-grid {
+/* Same width as the history table, so all three sections line up. */
+.stats-grid,
+.chart-grid {
   display: grid;
   gap: .75rem;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  width: min(92vw, 1100px);
+}
+
+.chart-grid {
+  align-items: stretch;
+
+  /* Let the chart tooltip extend past the card; round the header instead of clipping. */
+
+  .card {
+    overflow: visible;
+  }
+
+  .card-header {
+    border-radius: 15px 15px 0 0;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .3rem .9rem;
+  margin: 0;
+  padding: 0 1rem 1rem;
+  list-style: none;
+  font-size: .8rem;
+
+  .dot {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    margin-right: .35rem;
+    border-radius: 50%;
+  }
 }
 
 .card {
@@ -104,7 +141,7 @@
 /* ===== History table ===== */
 .table-wrapper,
 .pagination-controls {
-  width: 92vw;
+  width: min(92vw, 1100px);
 }
 
 .table-wrapper {
@@ -115,7 +152,6 @@
   border-radius: 15px;
   background: transparent;
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 
   table {
@@ -132,7 +168,6 @@
     white-space: nowrap;
   }
 
-  /* Scrollbar */
   &::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -175,14 +210,30 @@
     text-align: center;
     padding-right: 12px;
   }
+}
 
-  td:nth-child(6) a {
-    display: inline-block;
-    max-width: 420px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+/* Compact rows; beats admin.component.css's 1em cell padding. */
+.table-wrapper .table th,
+.table-wrapper .table td {
+  padding: .5em .8em;
+  font-size: .875rem;
+}
+
+.cell {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.empty {
+  margin: 0;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #3e4684;
+  background: #fff;
+  border-radius: 15px;
 }
 
 /* ===== Controls ===== */
