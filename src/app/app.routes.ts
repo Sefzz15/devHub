@@ -1,29 +1,62 @@
-import { LoginComponent } from './components/login/login.component';
-import { AuthGuard } from '../services/auth.guard';
-import { DashboardComponent } from './components/dashboard/dashboard.component';
-import { AdminComponent } from './components/admin/admin.component';
-import { ShopComponent } from './components/shop/shop.component';
-import { OrderHistoryComponent } from './components/order-history/order-history';
-import { ChatComponent } from './components/chat/chat.component';
-import { FeedbackComponent } from './components/feedback/feedback.component';
-import { SpotifyComponent } from './components/spotify/spotify.component';
-import { RubiksCubeComponent } from './components/rubiks-cube/rubiks-cube.component';
-import { CinemaComponent } from './components/cinema/cinema.component';
-import { Routes } from '@angular/router';
+import {Routes} from '@angular/router';
+import {AuthGuard} from '../services/auth.guard';
+import {LoginComponent} from './components/login/login.component';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
-  // { path: 'navbar', component: NavbarComponent, canActivate: [AuthGuard] },
-  { path: 'login', component: LoginComponent },
-  { path: 'dashboard', component: DashboardComponent, canActivate: [AuthGuard] },
-  { path: 'admin', component: AdminComponent, canActivate: [AuthGuard] },
-
-  { path: 'shop', component: ShopComponent, canActivate: [AuthGuard] },
-  { path: 'order-history', component: OrderHistoryComponent, canActivate: [AuthGuard] },
-  { path: 'spotify', component: SpotifyComponent, canActivate: [AuthGuard] },
-  { path: 'rubiks-cube', component: RubiksCubeComponent, canActivate: [AuthGuard] },
-
-  { path: 'feedback', component: FeedbackComponent, canActivate: [AuthGuard] },
-  { path: 'chat', component: ChatComponent, canActivate: [AuthGuard] },
-  { path: 'cinema', component: CinemaComponent, canActivate: [AuthGuard] },
+  {path: '', redirectTo: 'login', pathMatch: 'full'},
+  {path: 'login', component: LoginComponent},
+  {
+    path: 'dashboard',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+  },
+  {
+    path: 'admin',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/admin/admin.component').then((m) => m.AdminComponent),
+  },
+  {
+    path: 'shop',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/shop/shop.component').then((m) => m.ShopComponent),
+  },
+  {
+    path: 'order-history',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/order-history/order-history').then((m) => m.OrderHistoryComponent),
+  },
+  {
+    path: 'spotify',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/spotify/spotify.component').then((m) => m.SpotifyComponent),
+  },
+  {
+    path: 'rubiks-cube',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/rubiks-cube/rubiks-cube.component').then((m) => m.RubiksCubeComponent),
+  },
+  {
+    path: 'feedback',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/feedback/feedback.component').then((m) => m.FeedbackComponent),
+  },
+  {
+    path: 'chat',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/chat/chat.component').then((m) => m.ChatComponent),
+  },
+  {
+    path: 'cinema',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./components/cinema/cinema.component').then((m) => m.CinemaComponent),
+  },
 ];
