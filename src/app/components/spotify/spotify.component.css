@@ -3,6 +3,7 @@
   display: grid;
   grid-template-columns: 2fr 1fr 1fr;
   gap: .5rem;
+  width: min(92vw, 1100px);
 }
 
 /* ===== Tabs & controls ===== */
@@ -12,6 +13,8 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: .5rem;
 }
 
@@ -290,4 +293,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.75em;
+}
+
+@media (max-width: 600px) {
+  .filters-row {
+    grid-template-columns: 1fr 1fr;
+
+    input:first-child {
+      grid-column: 1 / -1;
+    }
+  }
 }

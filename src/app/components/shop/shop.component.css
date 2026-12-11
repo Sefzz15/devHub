@@ -73,3 +73,33 @@
     margin: 0;
   }
 }
+
+@media (max-width: 600px) {
+  .table {
+    th,
+    td {
+      padding: .6em .5em;
+    }
+
+    /* The ID adds nothing for a shopper and pushes the quantity controls off-screen. */
+    th:first-child,
+    td:first-child {
+      display: none;
+    }
+
+    td:last-child {
+      white-space: nowrap;
+
+      button {
+        min-width: 2.2em;
+        min-height: 2.2em;
+        margin-right: 0;
+      }
+
+      input[type="number"] {
+        width: 2.5em;
+        padding: .4em .2em;
+      }
+    }
+  }
+}

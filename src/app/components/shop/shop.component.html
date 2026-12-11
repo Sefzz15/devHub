@@ -2,6 +2,7 @@
   <h1>{{ 'shop.title' | translate }}</h1>
 
   <a class="btn btn-primary" routerLink="/admin/create-product">{{ 'shop.newProduct' | translate }}</a>
+  <div class="table-scroll">
   <table class="table">
     <thead>
       <tr>
@@ -29,6 +30,7 @@
         }
       </tbody>
     </table>
+  </div>
 
     <button class="btn btn-primary" (click)="buyProducts()">{{ 'shop.buy' | translate }}</button>
   </div>

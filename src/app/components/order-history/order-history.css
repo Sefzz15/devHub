@@ -41,7 +41,13 @@
 
 .no-orders-message {
   margin-top: 1rem;
+  padding: 0 1rem;
   color: #c23535;
   font-weight: bold;
   font-size: 1.5rem;
+  text-align: center;
+
+  @media (max-width: 600px) {
+    font-size: 1.1rem;
+  }
 }

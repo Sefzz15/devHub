@@ -16,6 +16,7 @@
   @for (order of groupedOrderDetails(); track order) {
     <div class="order-block">
       <h3>{{ 'orderHistory.orderHeader' | translate: { id: order.orderId, date: order.date } }}</h3>
+      <div class="table-scroll">
       <table class="table">
         <thead>
           <tr>
@@ -40,6 +41,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   }
 

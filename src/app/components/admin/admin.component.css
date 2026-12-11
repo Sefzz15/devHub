@@ -106,3 +106,38 @@
     margin-right: 0.5em;
   }
 }
+
+/* ===== Phones ===== */
+@media (max-width: 600px) {
+  .container {
+    gap: 1em;
+    padding: 1em 0;
+
+    h1 {
+      font-size: 1.6em;
+      text-align: center;
+    }
+  }
+
+  .table {
+    th,
+    td {
+      padding: .6em .7em;
+    }
+
+    td:last-child {
+      white-space: nowrap;
+    }
+
+    td .btn {
+      padding: .5em .8em;
+    }
+
+    .truncate {
+      max-width: 8em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}

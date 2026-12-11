@@ -18,3 +18,10 @@ mat-form-field {
   display: flex;
   gap: 0.75em;
 }
+
+@media (max-width: 600px) {
+  section {
+    width: 92%;
+    padding: 1em;
+  }
+}

@@ -24,7 +24,7 @@
           <tr>
             <td>{{ user.uid }}</td>
             <td>{{ user.uname }}</td>
-            <td>{{ user.upass }}</td>
+            <td class="truncate" [title]="user.upass">{{ user.upass }}</td>
             <td>
               <button type="button" class="btn btn-primary btn-sm" (click)="openForm('user', user.uid)">{{ 'common.update' | translate }}</button>
               <button type="button" class="btn btn-danger btn-sm" (click)="deleteUser(user.uid)">{{ 'common.delete' | translate }}</button>
