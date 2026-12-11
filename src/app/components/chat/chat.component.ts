@@ -8,6 +8,13 @@ import {NotificationService} from '../../../services/notification.service';
 import {TranslationService} from '../../../services/translation.service';
 import {Router} from '@angular/router';
 
+interface IChatMessage {
+  text: string;
+  isSender: boolean;
+  user?: string;
+  system?: boolean;
+}
+
 @Component({
   standalone: true,
   imports: [FormsModule, TranslatePipe],
@@ -18,10 +25,14 @@ import {Router} from '@angular/router';
 export class ChatComponent implements OnInit, OnDestroy {
   @ViewChild('chatWindow') private chatWindowRef!: ElementRef;
 
+  @ViewChild('groupInput') set groupInput(input: ElementRef<HTMLInputElement> | undefined) {
+    input?.nativeElement.focus();
+  }
+
   private _connection!: signalR.HubConnection;
   private _intentionalDisconnect = false;
 
-  readonly messages = signal<{ text: string; isSender: boolean }[]>([]);
+  readonly messages = signal<IChatMessage[]>([]);
   readonly messageInput = signal('');
   username: string = '';
   readonly connectedUsers = signal<string[]>([]);
@@ -30,6 +41,8 @@ export class ChatComponent implements OnInit, OnDestroy {
   readonly currentGroup = signal('');
   readonly chatGroups = signal<string[]>([]);
   readonly newGroup = signal('');
+  readonly addingGroup = signal(false);
+  readonly showSidebar = signal(false);
 
 
   private readonly _sessionService = inject(SessionService);
@@ -111,7 +124,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     this._connection.on('ReceiveMessage', (user: string, message: string, group: string) => {
       if ((group || '') !== this.currentGroup()) return;
       if (user === this.username) return; // our own message is already shown optimistically
-      this.messages.update(m => [...m, {text: `${user}: ${message}`, isSender: false}]);
+      this.messages.update(m => [...m, {user, text: message, isSender: false}]);
       this.unreadCount.update(c => c + 1);
       this.scrollToBottom();
     });
@@ -121,14 +134,14 @@ export class ChatComponent implements OnInit, OnDestroy {
       if (!this.connectedUsers().includes(user)) {
         this.connectedUsers.update(u => [...u, user]);
       }
-      this.messages.update(m => [...m, {text: `A wild ${user} appeared!`, isSender: false}]);
+      this.addNotice(`A wild ${user} appeared!`);
       this.scrollToBottom();
     });
 
     // Remove a user from the list of connected users
     this._connection.on('UserDisconnected', (user: string) => {
       this.connectedUsers.update(list => list.filter((u) => u !== user));
-      this.messages.update(m => [...m, {text: `A wild ${user} disappeared!`, isSender: false}]);
+      this.addNotice(`A wild ${user} disappeared!`);
       this.scrollToBottom();
     });
 
@@ -138,12 +151,12 @@ export class ChatComponent implements OnInit, OnDestroy {
     });
 
     this._connection.on('UserJoinedGroup', (user: string, group: string) => {
-      this.messages.update(m => [...m, {text: `${user} joined ${group}`, isSender: false}]);
+      this.addNotice(`${user} joined ${group}`);
       this.scrollToBottom();
     });
 
     this._connection.on('UserLeftGroup', (user: string, group: string) => {
-      this.messages.update(m => [...m, {text: `${user} left ${group}`, isSender: false}]);
+      this.addNotice(`${user} left ${group}`);
       this.scrollToBottom();
     });
 
@@ -153,7 +166,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     });
 
     this._connection.on('GroupDeleted', (group: string) => {
-      const notice = {text: `Group ${group} was deleted`, isSender: false};
+      const notice: IChatMessage = {text: `Group ${group} was deleted`, isSender: false, system: true};
       if (this.currentGroup() === group) {
         // Fall back to the general chat, then show the notice on top of its history.
         this.currentGroup.set('');
@@ -181,7 +194,7 @@ export class ChatComponent implements OnInit, OnDestroy {
       : this._connection.invoke('SendMessage', user, text);
 
     invoke.then(() => {
-      this.messages.update(m => [...m, {text: `${user}: ${text}`, isSender: true}]);
+      this.messages.update(m => [...m, {user, text, isSender: true}]);
       this.messageInput.set('');
       this.unreadCount.set(0);
       this.scrollToBottom();
@@ -200,9 +213,26 @@ export class ChatComponent implements OnInit, OnDestroy {
     this._connection.invoke('JoinGroup', this.username, groupNameTrimmed)
       .then(() => {
         this.currentGroup.set(groupNameTrimmed);
+        this.showSidebar.set(false);
         this.loadMessages(groupNameTrimmed); // show the group's existing messages
       })
       .catch(err => console.error('Error joining group: ', err));
+  }
+
+  toggleAddGroup() {
+    this.addingGroup.update(open => !open);
+    this.newGroup.set('');
+  }
+
+  createGroup() {
+    this.joinGroup(this.newGroup());
+    this.addingGroup.set(false);
+    this.newGroup.set('');
+  }
+
+  openGeneral() {
+    this.showSidebar.set(false);
+    if (this.currentGroup()) this.leaveGroup(this.currentGroup());
   }
 
   leaveGroup(groupName: string) {
@@ -227,6 +257,10 @@ export class ChatComponent implements OnInit, OnDestroy {
       .catch(err => console.error('Error deleting group: ', err));
   }
 
+  private addNotice(text: string) {
+    this.messages.update(m => [...m, {text, isSender: false, system: true}]);
+  }
+
   /** Replace the conversation with the stored history for a channel ("" = general). */
   private loadMessages(group: string) {
     // Clear the previous channel immediately so its messages never bleed into this one,
@@ -237,7 +271,8 @@ export class ChatComponent implements OnInit, OnDestroy {
     return this._connection.invoke<{ user: string; text: string }[]>('GetMessages', group)
       .then(history => {
         this.messages.set(history.map(m => ({
-          text: `${m.user}: ${m.text}`,
+          user: m.user,
+          text: m.text,
           isSender: m.user === this.username,
         })));
         this.scrollToBottom();

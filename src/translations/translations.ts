@@ -147,9 +147,11 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
       'There are currently no purchases associated with the selected customer.',
 
     // ---- chat ----
-    'chat.connectedUsers': 'Connected Users:',
-    'chat.availableGroups': 'Available Groups:',
-    'chat.leave': 'Leave',
+    'chat.channels': 'Channels',
+    'chat.general': 'general',
+    'chat.newGroup': 'New group',
+    'chat.online': 'online',
+    'chat.noMessages': 'No messages yet. Say hi!',
     'chat.delete': 'Delete group',
     'chat.enterGroupName': 'Enter group name...',
     'chat.join': 'Join',
@@ -421,9 +423,11 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
       'Δεν υπάρχουν προς το παρόν αγορές που να σχετίζονται με τον επιλεγμένο πελάτη.',
 
     // ---- chat ----
-    'chat.connectedUsers': 'Συνδεδεμένοι Χρήστες:',
-    'chat.availableGroups': 'Διαθέσιμες Ομάδες:',
-    'chat.leave': 'Αποχώρηση',
+    'chat.channels': 'Κανάλια',
+    'chat.general': 'γενικό',
+    'chat.newGroup': 'Νέα ομάδα',
+    'chat.online': 'συνδεδεμένοι',
+    'chat.noMessages': 'Δεν υπάρχουν μηνύματα ακόμα. Πείτε γεια!',
     'chat.delete': 'Διαγραφή ομάδας',
     'chat.enterGroupName': 'Εισάγετε όνομα ομάδας...',
     'chat.join': 'Είσοδος',
