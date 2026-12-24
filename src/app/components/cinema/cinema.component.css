@@ -63,11 +63,11 @@
   }
 
   .filter-search {
-    flex: 1 1 240px;
-    min-width: 200px;
+    flex: 1 1 160px;
+    min-width: 160px;
   }
 
-  .filter-therinos {
+  .filter-open-air {
     display: flex;
     align-items: center;
     gap: 0.4em;
@@ -100,229 +100,186 @@
 /* ===== Film grid ===== */
 .film-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   align-items: start;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 1.2em;
-  width: 95%;
-  max-width: 1700px;
+  gap: 1.8em 1.2em;
+  width: 92%;
+  max-width: 1400px;
 
-  /* Step down the column count on narrower viewports so cards stay readable. */
-  @media (max-width: 1400px) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  @media (max-width: 1100px) {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  @media (max-width: 800px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  @media (max-width: 520px) {
-    grid-template-columns: 1fr;
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.4em .9em;
   }
 }
 
 .film-card {
-  display: flex;
-  flex-direction: column;
-  background: white;
-  box-shadow: 0 0 2em #e6e9f9;
-  border-radius: 15px;
-  overflow: hidden;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-
-  &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 0.4em 2em #d6dbf5;
-  }
-}
-
-/* NgOptimizedImage fill needs a positioned, sized parent. */
-.film-poster-wrap {
-  position: relative;
-  height: 200px;
-  background: #eef0fb;
-}
-
-.film-poster {
-  object-fit: cover;
-}
-
-.film-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6em;
-  padding: 1.3em;
-}
-
-.film-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.6em;
+  min-width: 0;
 
   h3 {
-    margin: 0;
-    font-size: 1.2em;
+    margin: .6em 0 .15em;
+    overflow: hidden;
+    color: #2c3561;
+    font-size: 1em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-    a {
-      color: #3e4684;
-      text-decoration: none;
+  h3 a {
+    color: inherit;
+    text-decoration: none;
 
-      &:hover {
-        text-decoration: underline;
-      }
+    &:hover {
+      text-decoration: underline;
     }
   }
 }
 
-.rating-badge {
-  flex-shrink: 0;
-  padding: 0.2em 0.55em;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.85em;
-  color: white;
+/* Cropping to portrait also trims the side padding on Athinorama's wide images. */
+.film-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: #dfe3f6;
+  box-shadow: 0 4px 14px rgba(62, 70, 132, .18);
+  overflow: hidden;
+  cursor: pointer;
 
-  &.rating-good { background-color: #2e8b57; }
-  &.rating-mid { background-color: #d98a00; }
-  &.rating-bad { background-color: #c23535; }
+  img {
+    object-fit: cover;
+    transition: transform .25s ease;
+  }
+
+  &:hover img {
+    transform: scale(1.03);
+  }
 }
 
-.film-original {
-  margin: 0;
-  font-style: italic;
-  color: #7a7a7a;
-  font-size: 0.9em;
+.rating-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: .2em .55em;
+  border-radius: 8px;
+  color: white;
+  font-size: .8em;
+  font-weight: 700;
+
+  &.rating-good { background-color: #2e8b57; }
+  &.rating-mid { background-color: #b87500; }
+  &.rating-bad { background-color: #c23535; }
 }
 
 .film-meta {
   margin: 0;
-  color: #4d4d4d;
-  font-size: 0.88em;
+  overflow: hidden;
+  color: #5c6080;
+  font-size: .82em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.film-city {
-  color: #3e4684;
-  font-weight: 600;
-}
-
-.film-genres {
+/* ===== Showtimes window ===== */
+.film-dialog {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
+  gap: 1.5em;
+  max-height: 80vh;
+  padding: 1.5em;
+}
 
-  .genre-chip {
-    padding: 0.2em 0.7em;
-    border-radius: 999px;
-    background-color: #b6ebfc;
-    color: #2c3561;
-    font-size: 0.78em;
-    font-weight: 600;
+.dialog-close {
+  position: absolute;
+  top: .6em;
+  right: .6em;
+  width: 2.2em;
+  height: 2.2em;
+  border: none;
+  border-radius: 50%;
+  background: #eef0fb;
+  color: #3e4684;
+  cursor: pointer;
+
+  &:hover {
+    background: #dfe3f6;
   }
 }
 
-.film-desc {
-  margin: 0;
-  color: #4d4d4d;
-  font-size: 0.9em;
-  line-height: 1.45;
-}
-
-/* ===== Showtimes ===== */
-/* Card-bottom toggle for the collapsible showtimes. */
-.st-toggle {
-  margin-top: auto;
-  padding: 0.5em 0.8em;
-  border: 1px solid #e6e9f9;
+.dialog-poster {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 180px;
+  aspect-ratio: 2 / 3;
   border-radius: 10px;
-  background: #f7f8ff;
-  color: #4a4e8f;
-  font: inherit;
-  font-size: 0.85em;
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
+  object-fit: cover;
+
+  @media (max-width: 600px) {
+    display: none;
+  }
 }
 
-.st-toggle:hover {
-  background: #eef0fb;
+.dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  h2 {
+    margin: 0 2em .2em 0;
+    font-size: 1.3em;
+  }
+
+  /* Only the showtimes shrink and scroll. */
+  .film-meta {
+    flex-shrink: 0;
+  }
+
+  a {
+    color: #2c3561;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .showtimes {
-  margin-top: 0.6em;
-  padding-top: 0.7em;
-  border-top: 1px solid #eef0fb;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-}
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1.2em 1.5em;
+  margin: 1.2em 0 0;
+  padding: 0;
+  color: #4d4d4d;
+  font-size: .9em;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
 
-.st-cinema {
-  color: #3e4684;
-  font-weight: 600;
-  font-size: 0.88em;
-}
-
-.st-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5em;
-
-  .st-times {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35em;
-  }
-}
-
-.st-agenda {
-  font-size: 0.85em;
-
-  .st-days {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3em;
-    margin-top: 0.25em;
-    padding-left: 0.4em;
+  strong {
+    color: #3e4684;
   }
 
-  .st-day {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35em;
+  p {
+    display: grid;
+    grid-template-columns: 6em 1fr;
+    margin: .3em 0 0;
   }
-
-  .st-daylabel {
-    min-width: 5.5em;
-    color: #7a7a7a;
-  }
-}
-
-.time-pill {
-  padding: 0.15em 0.55em;
-  border-radius: 6px;
-  background-color: #3e4684;
-  color: white;
-  font-size: 0.82em;
-  font-weight: 600;
 }
 
 .no-films-message {
-  margin-top: 1rem;
+  grid-column: 1 / -1;
   color: #c23535;
   font-weight: bold;
-  font-size: 1.3em;
+  font-size: 1.1em;
   text-align: center;
 }
 
 .data-note {
-  margin: 0.5em 0 1.5em;
-  color: #7a7a7a;
-  font-size: 0.8em;
+  margin: .5em 0 1.5em;
+  color: #5c6080;
+  font-size: .8em;
   text-align: center;
 }

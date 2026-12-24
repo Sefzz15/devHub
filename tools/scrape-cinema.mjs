@@ -197,7 +197,6 @@ function tgParseFilm(root, url) {
     rating,
     director,
     cast,
-    description: tidy(meta('og:description')) || undefined,
     poster: meta('og:image') || undefined,
     url,
     cinemas: screenings.map((s) => s.cinema),
@@ -350,7 +349,6 @@ function arParseFilm(root, url) {
   };
   const director = crew('Σκηνοθ')[0] || undefined;
   const cast = crew('Με τους');
-  const description = tidy(root.querySelector('.article .summary, .review-header .summary')?.text) || undefined;
   const poster = root.querySelector('meta[property="og:image"]')?.getAttribute('content') || undefined;
 
   // Schedule: every cinema showing the film sits in a .piatsa-block card-item.
@@ -388,7 +386,6 @@ function arParseFilm(root, url) {
     rating,
     director,
     cast,
-    description,
     poster,
     url,
     cinemas: screenings.map((s) => s.cinema),

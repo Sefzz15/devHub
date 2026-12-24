@@ -1,221 +1,169 @@
-import { FormsModule } from '@angular/forms';
-import { DatePipe, NgOptimizedImage } from '@angular/common';
-import { TranslatePipe } from '../../../pipes/translate.pipe';
-import { Component, OnInit, inject } from '@angular/core';
-import { IFilm } from '../../../interfaces/IFilm';
-import { FILMS, SCRAPED_AT } from './films.data';
-import { TranslationService } from '../../../services/translation.service';
+import {DatePipe, NgOptimizedImage} from '@angular/common';
+import {Component, computed, inject, signal, TemplateRef} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {MatDialog, MatDialogClose} from '@angular/material/dialog';
+import {IFilm, IScreeningSession} from '../../../interfaces/IFilm';
+import {TranslatePipe} from '../../../pipes/translate.pipe';
+import {TranslationService} from '../../../services/translation.service';
+import {FILMS, SCRAPED_AT} from './films.data';
 
 type SortKey = 'rating' | 'year' | 'title';
 
-const DEFAULT_CITY = 'Θεσσαλονίκη';
-
-/** A flattened "this cinema, these times" row for the selected day. */
-interface CinemaShowtimes {
+interface ICinemaShowtimes {
   cinema: string;
-  hall?: string;
-  times: string[];
+  days: IScreeningSession[];
 }
 
-/** A cinema's upcoming days, used in the "all dates" view. */
-interface CinemaAgenda {
-  cinema: string;
-  hall?: string;
-  days: { date: string; times: string[] }[];
+interface IFilmCard {
+  film: IFilm;
+  showtimes: ICinemaShowtimes[];
+}
+
+const DEFAULT_CITY = 'Θεσσαλονίκη';
+
+const CITY_KEYS: Record<string, string> = {
+  'Αθήνα': 'cinema.athens',
+  'Θεσσαλονίκη': 'cinema.thessaloniki',
+};
+
+const COMPARATORS: Record<SortKey, (a: IFilm, b: IFilm) => number> = {
+  rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+  year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
+  title: (a, b) => a.title.localeCompare(b.title, 'el'),
+};
+
+function isoDate(daysFromToday = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function distinct(values: string[]): string[] {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b, 'el'));
 }
 
 @Component({
   standalone: true,
-  imports: [FormsModule, NgOptimizedImage, DatePipe, TranslatePipe],
+  imports: [FormsModule, NgOptimizedImage, DatePipe, MatDialogClose, TranslatePipe],
   selector: 'app-cinema',
   templateUrl: './cinema.component.html',
   styleUrls: ['../admin/admin.component.css', './cinema.component.css'],
 })
-export class CinemaComponent implements OnInit {
-  private readonly films: IFilm[] = FILMS;
+export class CinemaComponent {
+  private readonly _dialog = inject(MatDialog);
+  private readonly _translation = inject(TranslationService);
+
   readonly scrapedAt = SCRAPED_AT;
+  readonly totalCount = FILMS.length;
+  readonly today = isoDate();
+  readonly tomorrow = isoDate(1);
+  readonly cities = distinct(FILMS.map(f => f.city));
+  private readonly _initialCity = this.cities.includes(DEFAULT_CITY) ? DEFAULT_CITY : '';
 
-  // Two-way bound via [(ngModel)], so kept as plain properties.
-  query = '';
-  selectedGenre = '';
-  selectedCinema = '';
-  /** '' = every city; otherwise a city name from the data (e.g. "Αθήνα"). */
-  selectedCity = '';
-  /** '' = every upcoming day; otherwise an ISO date. */
-  selectedDate = '';
-  sortKey: SortKey = 'rating';
-  /** Open-air (θερινός) cinemas only. */
-  therinosOnly = false;
+  // An empty string means "no filter".
+  readonly query = signal('');
+  readonly selectedCity = signal(this._initialCity);
+  readonly selectedGenre = signal('');
+  readonly selectedCinema = signal('');
+  readonly selectedDate = signal('');
+  readonly openAirOnly = signal(false);
+  readonly sortKey = signal<SortKey>('rating');
 
-  readonly today = this.toIso(new Date());
+  private readonly _cityFilms = computed(() => {
+    const city = this.selectedCity();
+    return city ? FILMS.filter(f => f.city === city) : FILMS;
+  });
 
-    private readonly _translation = inject(TranslationService);
+  readonly genres = computed(() => distinct(this._cityFilms().flatMap(f => f.genres)));
+  readonly cinemas = computed(() => distinct(this._cityFilms().flatMap(f => f.cinemas)));
+  readonly availableDates = computed(() =>
+    distinct(this._cityFilms().flatMap(f => f.dates)).filter(d => d >= this.today));
 
-  ngOnInit(): void {
-    this.selectedCity = this.initialCity();
+  readonly cards = computed<IFilmCard[]>(() => {
+    const query = this.query().trim().toLowerCase();
+    const genre = this.selectedGenre();
+
+    return this._cityFilms()
+      .filter(f => !genre || f.genres.includes(genre))
+      .filter(f => !query || this.matchesQuery(f, query))
+      .map(film => ({film, showtimes: this.showtimes(film)}))
+      .filter(card => card.showtimes.length > 0)
+      .sort((a, b) => COMPARATORS[this.sortKey()](a.film, b.film));
+  });
+
+  /** Fixed at load: NgOptimizedImage throws if an image's priority changes later. */
+  readonly prioritySlugs = new Set(this.cards().slice(0, 5).map(c => c.film.slug));
+
+  /** Upcoming screenings that match the day, cinema and open-air filters. */
+  private showtimes(film: IFilm): ICinemaShowtimes[] {
+    const date = this.selectedDate();
+    const cinema = this.selectedCinema();
+
+    return film.screenings
+      .filter(s => (!cinema || s.cinema === cinema) && (!this.openAirOnly() || s.openAir))
+      .map(s => ({
+        cinema: s.cinema,
+        days: s.sessions.filter(x => x.times.length > 0 && (date ? x.date === date : x.date >= this.today)),
+      }))
+      .filter(s => s.days.length > 0);
   }
 
-  private initialCity(): string {
-    return this.cities.includes(DEFAULT_CITY) ? DEFAULT_CITY : '';
+  private matchesQuery(film: IFilm, query: string): boolean {
+    return [film.title, film.originalTitle, film.director, ...(film.cast ?? [])]
+      .some(text => text?.toLowerCase().includes(query));
   }
 
-  private readonly expandedFilms = new Set<string>();
-
-  isExpanded(film: IFilm): boolean {
-    return this.expandedFilms.has(film.slug);
+  /** Drop selections that don't exist in the newly selected city. */
+  onCityChange(): void {
+    if (!this.genres().includes(this.selectedGenre())) this.selectedGenre.set('');
+    if (!this.cinemas().includes(this.selectedCinema())) this.selectedCinema.set('');
+    if (!this.availableDates().includes(this.selectedDate())) this.selectedDate.set('');
   }
 
-  toggleShowtimes(film: IFilm): void {
-    if (!this.expandedFilms.delete(film.slug)) this.expandedFilms.add(film.slug);
+  openShowtimes(card: IFilmCard, template: TemplateRef<unknown>): void {
+    this._dialog.open(template, {
+      data: card,
+      width: '820px',
+      maxWidth: '92vw',
+      ariaLabel: card.film.title,
+      panelClass: 'confirm-dialog-panel',
+    });
   }
 
-  /** Films in the currently selected city (all films when no city is chosen). */
-  private filmsInCity(): IFilm[] {
-    return this.selectedCity ? this.films.filter((f) => f.city === this.selectedCity) : this.films;
+  clearFilters(): void {
+    this.query.set('');
+    this.selectedCity.set(this._initialCity);
+    this.selectedGenre.set('');
+    this.selectedCinema.set('');
+    this.selectedDate.set('');
+    this.openAirOnly.set(false);
+    this.sortKey.set('rating');
   }
 
-  /** Distinct cities that have films, sorted. */
-  get cities(): string[] {
-    return this.distinct(this.films.map((f) => f.city));
+  /** One line under the title; the city only matters when several are listed. */
+  meta(film: IFilm): string {
+    return [
+      this.selectedCity() ? '' : this.cityLabel(film.city),
+      film.year,
+      film.durationMin ? `${film.durationMin}′` : '',
+      film.genres[0],
+    ].filter(Boolean).join(' · ');
   }
 
-  get genres(): string[] {
-    return this.distinct(this.filmsInCity().flatMap((f) => f.genres));
-  }
-
-  /** Cinemas in the selected city — keeps the dropdown relevant per city. */
-  get cinemas(): string[] {
-    return this.distinct(this.filmsInCity().flatMap((f) => f.cinemas));
-  }
-
-  /** Distinct upcoming ISO dates anything screens on (today onward). */
-  get availableDates(): string[] {
-    return this.distinct(this.filmsInCity().flatMap((f) => f.dates))
-      .filter((d) => d >= this.today)
-      .sort();
-  }
-
-  private distinct(values: string[]): string[] {
-    return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, 'el'));
-  }
-
-  private toIso(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  /** Today if anything plays today, else the next day that has screenings. */
-  private defaultDate(): string {
-    const dates = this.availableDates;
-    return dates.includes(this.today) ? this.today : dates[0] ?? '';
-  }
-
-  /** Localised city name for the picker (data stores the Greek name). */
   cityLabel(city: string): string {
-    const key = city === 'Αθήνα' ? 'cinema.athens' : city === 'Θεσσαλονίκη' ? 'cinema.thessaloniki' : '';
+    const key = CITY_KEYS[city];
     return key ? this._translation.translate(key) : city;
   }
 
-  /** Keep the day/cinema filters valid after switching city. */
-  onCityChange(): void {
-    if (this.selectedCinema && !this.cinemas.includes(this.selectedCinema)) this.selectedCinema = '';
-    if (this.selectedDate && !this.availableDates.includes(this.selectedDate)) this.selectedDate = this.defaultDate();
-  }
-
-  get tomorrow(): string {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return this.toIso(d);
-  }
-
-  setDate(date: string): void {
-    this.selectedDate = date;
-  }
-
-  /** Friendly label for a date chip / option: "Today", "Tomorrow" or "Sat 7 Jun". */
   dateLabel(iso: string): string {
     if (iso === this.today) return this._translation.translate('cinema.today');
     if (iso === this.tomorrow) return this._translation.translate('cinema.tomorrow');
     const [y, m, d] = iso.split('-').map(Number);
     const locale = this._translation.lang() === 'el' ? 'el-GR' : 'en-GB';
-    return new Date(y, m - 1, d).toLocaleDateString(locale, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
+    return new Date(y, m - 1, d).toLocaleDateString(locale, {weekday: 'short', day: 'numeric', month: 'short'});
   }
 
-  /** Cinemas + times for a film on the selected day (respects the cinema filter). */
-  showtimesOn(film: IFilm, date: string): CinemaShowtimes[] {
-    const rows: CinemaShowtimes[] = [];
-    for (const s of film.screenings) {
-      if (this.selectedCinema && s.cinema !== this.selectedCinema) continue;
-      if (this.therinosOnly && !s.openAir) continue;
-      const session = s.sessions.find((x) => x.date === date);
-      if (session?.times.length) rows.push({ cinema: s.cinema, hall: s.hall, times: session.times });
-    }
-    return rows;
-  }
-
-  /** Per-cinema upcoming agenda for the "all dates" view (respects the cinema filter). */
-  agenda(film: IFilm): CinemaAgenda[] {
-    const out: CinemaAgenda[] = [];
-    for (const s of film.screenings) {
-      if (this.selectedCinema && s.cinema !== this.selectedCinema) continue;
-      if (this.therinosOnly && !s.openAir) continue;
-      const days = s.sessions.filter((x) => x.date >= this.today);
-      if (days.length) out.push({ cinema: s.cinema, hall: s.hall, days });
-    }
-    return out;
-  }
-
-  get filteredFilms(): IFilm[] {
-    const q = this.query.trim().toLowerCase();
-
-    const matches = this.films.filter((f) => {
-      if (q) {
-        const haystack =
-          `${f.title} ${f.originalTitle ?? ''} ${f.director ?? ''} ${(f.cast ?? []).join(' ')}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      if (this.selectedCity && f.city !== this.selectedCity) return false;
-      if (this.selectedGenre && !f.genres.includes(this.selectedGenre)) return false;
-      if (this.selectedCinema && !f.cinemas.includes(this.selectedCinema)) return false;
-      // With a specific day chosen, only keep films that actually screen that day.
-      if (this.selectedDate && this.showtimesOn(f, this.selectedDate).length === 0) return false;
-      // "All dates" still hides films whose screenings are all in the past.
-      return !(!this.selectedDate && this.agenda(f).length === 0);
-
-    });
-
-    return matches.sort((a, b) => {
-      switch (this.sortKey) {
-        case 'rating':
-          return (b.rating ?? -1) - (a.rating ?? -1);
-        case 'year':
-          return (b.year ?? 0) - (a.year ?? 0);
-        default:
-          return a.title.localeCompare(b.title, 'el');
-      }
-    });
-  }
-
-  get totalCount(): number {
-    return this.films.length;
-  }
-
-  clearFilters(): void {
-    this.query = '';
-    this.selectedGenre = '';
-    this.selectedCinema = '';
-    this.selectedCity = this.initialCity();
-    this.therinosOnly = false;
-    this.sortKey = 'rating';
-    this.selectedDate = '';
-  }
-
-  /** Color-codes the rating badge: green good, amber middling, red poor. */
-  ratingClass(rating?: number): string {
-    if (rating === undefined) return '';
+  ratingClass(rating: number): string {
     if (rating >= 7) return 'rating-good';
     if (rating >= 5) return 'rating-mid';
     return 'rating-bad';

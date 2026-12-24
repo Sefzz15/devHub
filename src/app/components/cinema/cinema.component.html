@@ -4,19 +4,19 @@
 
   <!-- ===== Day picker ===== -->
   <div class="day-bar">
-    <button type="button" class="day-chip" [class.active]="selectedDate === today" (click)="setDate(today)">
+    <button type="button" class="day-chip" [class.active]="selectedDate() === today" (click)="selectedDate.set(today)">
       {{ 'cinema.today' | translate }}
     </button>
-    <button type="button" class="day-chip" [class.active]="selectedDate === tomorrow" (click)="setDate(tomorrow)">
+    <button type="button" class="day-chip" [class.active]="selectedDate() === tomorrow" (click)="selectedDate.set(tomorrow)">
       {{ 'cinema.tomorrow' | translate }}
     </button>
-    <button type="button" class="day-chip" [class.active]="selectedDate === ''" (click)="setDate('')">
+    <button type="button" class="day-chip" [class.active]="selectedDate() === ''" (click)="selectedDate.set('')">
       {{ 'cinema.allDates' | translate }}
     </button>
 
     <select class="day-select" [(ngModel)]="selectedDate">
       <option value="">{{ 'cinema.allUpcoming' | translate }}</option>
-      @for (d of availableDates; track d) {
+      @for (d of availableDates(); track d) {
         <option [value]="d">{{ dateLabel(d) }}</option>
       }
     </select>
@@ -42,14 +42,14 @@
 
     <select [(ngModel)]="selectedGenre">
       <option value="">{{ 'cinema.allGenres' | translate }}</option>
-      @for (g of genres; track g) {
+      @for (g of genres(); track g) {
         <option [value]="g">{{ g }}</option>
       }
     </select>
 
     <select [(ngModel)]="selectedCinema">
       <option value="">{{ 'cinema.allCinemas' | translate }}</option>
-      @for (c of cinemas; track c) {
+      @for (c of cinemas(); track c) {
         <option [value]="c">{{ c }}</option>
       }
     </select>
@@ -60,8 +60,8 @@
       <option value="title">{{ 'cinema.az' | translate }}</option>
     </select>
 
-    <label class="filter-therinos">
-      <input type="checkbox" [(ngModel)]="therinosOnly" />
+    <label class="filter-open-air">
+      <input type="checkbox" [(ngModel)]="openAirOnly" />
       {{ 'cinema.therinos' | translate }}
     </label>
 
@@ -69,116 +69,66 @@
   </div>
 
   <div class="result-count">
-    {{ 'cinema.showing' | translate: { count: filteredFilms.length, total: totalCount } }}
-    @if (selectedDate) { · {{ dateLabel(selectedDate) }} }
+    {{ 'cinema.showing' | translate: { count: cards().length, total: totalCount } }}
+    @if (selectedDate()) { · {{ dateLabel(selectedDate()) }} }
   </div>
 
   <!-- ===== Film grid ===== -->
   <div class="film-grid">
-    @for (film of filteredFilms; track film.slug) {
+    @for (card of cards(); track card.film.slug) {
+      @let film = card.film;
       <article class="film-card">
-        @if (film.poster) {
-          <div class="film-poster-wrap">
-            <img
-              class="film-poster"
-              [ngSrc]="film.poster"
-              [alt]="film.title"
-              fill
-              sizes="(max-width: 520px) 100vw, (max-width: 800px) 50vw, (max-width: 1100px) 33vw, (max-width: 1400px) 25vw, 20vw"
-              [priority]="$index < 5"
-            />
-          </div>
-        }
-
-        <div class="film-body">
-          <div class="film-head">
-            <h3><a [href]="film.url" target="_blank" rel="noopener">{{ film.title }}</a></h3>
-            @if (film.rating !== undefined) {
-              <span class="rating-badge" [class]="ratingClass(film.rating)">★ {{ film.rating.toFixed(1) }}</span>
-            }
-          </div>
-
-          @if (film.originalTitle) {
-            <p class="film-original">{{ film.originalTitle }}</p>
+        <button type="button" class="film-poster" [attr.aria-label]="film.title" (click)="openShowtimes(card, showtimesDialog)">
+          @if (film.poster) {
+            <img [ngSrc]="film.poster" alt="" fill sizes="(max-width: 600px) 50vw, 20vw" [priority]="prioritySlugs.has(film.slug)"/>
           }
-
-          <p class="film-meta">
-            <span class="film-city">📍 {{ cityLabel(film.city) }}</span>
-            @if (film.year) { · {{ film.year }} }
-            @if (film.durationMin) { · {{ film.durationMin }}′ }
-            @if (film.director) { · {{ film.director }} }
-          </p>
-
-          <div class="film-genres">
-            @for (g of film.genres; track g) {
-              <span class="genre-chip">{{ g }}</span>
-            }
-          </div>
-
-          @if (film.description) {
-            <p class="film-desc">{{ film.description }}</p>
+          @if (film.rating !== undefined) {
+            <span class="rating-badge" [class]="ratingClass(film.rating)">★ {{ film.rating.toFixed(1) }}</span>
           }
+        </button>
 
-          <!-- Showtimes: collapsed by default; a full agenda makes cards wildly
-               uneven in height, which leaves big gaps in the grid. -->
-          <button
-            type="button"
-            class="st-toggle"
-            [attr.aria-expanded]="isExpanded(film)"
-            (click)="toggleShowtimes(film)"
-          >
-            @if (isExpanded(film)) {
-              {{ 'cinema.hideTimes' | translate }}
-            } @else {
-              {{ 'cinema.showTimes' | translate: { count: film.cinemas.length } }}
-            }
-          </button>
-
-          @if (isExpanded(film)) {
-            <div class="showtimes">
-              @if (selectedDate) {
-                @for (row of showtimesOn(film, selectedDate); track row.cinema) {
-                  <div class="st-row">
-                    <span class="st-cinema">{{ row.cinema }}</span>
-                    <span class="st-times">
-                      @for (t of row.times; track t) { <span class="time-pill">{{ t }}</span> }
-                    </span>
-                  </div>
-                }
-              } @else {
-                @for (row of agenda(film); track row.cinema) {
-                  <div class="st-agenda">
-                    <span class="st-cinema">{{ row.cinema }}</span>
-                    <div class="st-days">
-                      @for (day of row.days; track day.date) {
-                        <div class="st-day">
-                          <span class="st-daylabel">{{ dateLabel(day.date) }}</span>
-                          @for (t of day.times; track t) { <span class="time-pill">{{ t }}</span> }
-                        </div>
-                      }
-                    </div>
-                  </div>
-                }
-              }
-            </div>
-          }
-        </div>
+        <h3><a [href]="film.url" target="_blank" rel="noopener" [title]="film.title">{{ film.title }}</a></h3>
+        <p class="film-meta">{{ meta(film) }}</p>
       </article>
+    } @empty {
+      <p class="no-films-message">
+        {{ (selectedDate() ? 'cinema.nothingPlaying' : 'cinema.noMatch') | translate }}
+      </p>
     }
   </div>
-
-  @if (filteredFilms.length === 0) {
-    <div class="no-films-message">
-      @if (selectedDate) {
-        {{ 'cinema.nothingPlaying' | translate }}
-      } @else {
-        {{ 'cinema.noMatch' | translate }}
-      }
-    </div>
-  }
 
   <p class="data-note">
     {{ 'cinema.scrapedPrefix' | translate }} {{ scrapedAt | date: 'd MMM y, HH:mm' }}
   </p>
 
 </nav>
+
+<ng-template #showtimesDialog let-card>
+  @let film = card.film;
+  <div class="film-dialog">
+    <button type="button" class="dialog-close" mat-dialog-close [attr.aria-label]="'common.close' | translate">✕</button>
+
+    @if (film.poster) {
+      <img class="dialog-poster" [src]="film.poster" alt=""/>
+    }
+
+    <div class="dialog-body">
+      <h2><a [href]="film.url" target="_blank" rel="noopener">{{ film.title }}</a></h2>
+      <p class="film-meta">{{ meta(film) }}</p>
+
+      <ul class="showtimes">
+        @for (row of card.showtimes; track $index) {
+          <li>
+            <strong>{{ row.cinema }}</strong>
+            @for (day of row.days; track day.date) {
+              <p>
+                <span>{{ dateLabel(day.date) }}</span>
+                <span>{{ day.times.join(', ') }}</span>
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</ng-template>

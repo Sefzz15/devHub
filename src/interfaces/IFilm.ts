@@ -39,7 +39,6 @@ export interface IFilm {
   rating?: number;
   director?: string;
   cast?: string[];
-  description?: string;
   /** Poster image URL. */
   poster?: string;
   /** Source page (thessalonikiguide.gr or athinorama.gr). */
