@@ -41,6 +41,10 @@ export interface IFilm {
   cast?: string[];
   /** Poster image URL. */
   poster?: string;
+  /** e.g. "tt0314331", from the source page or Wikidata. */
+  imdbId?: string;
+  /** Letterboxd film slug from Wikidata, e.g. "love-actually". */
+  letterboxd?: string;
   /** Source page (thessalonikiguide.gr or athinorama.gr). */
   url: string;
   /** Distinct cinema names showing the film. */

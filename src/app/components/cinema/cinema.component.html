@@ -87,7 +87,7 @@
           }
         </button>
 
-        <h3><a [href]="film.url" target="_blank" rel="noopener" [title]="film.title">{{ film.title }}</a></h3>
+        <h3><a [href]="letterboxdUrl(film)" target="_blank" rel="noopener" [title]="film.title">{{ film.title }}</a></h3>
         <p class="film-meta">{{ meta(film) }}</p>
       </article>
     } @empty {
@@ -113,7 +113,7 @@
     }
 
     <div class="dialog-body">
-      <h2><a [href]="film.url" target="_blank" rel="noopener">{{ film.title }}</a></h2>
+      <h2><a [href]="letterboxdUrl(film)" target="_blank" rel="noopener">{{ film.title }}</a></h2>
       <p class="film-meta">{{ meta(film) }}</p>
 
       <ul class="showtimes">

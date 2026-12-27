@@ -11,7 +11,8 @@
  * URLs), parses each film's metadata and its screening schedule (cinema /
  * date / times), and the combined result regenerates
  *   src/app/components/cinema/films.data.ts
- * which the Cinema component imports. Nothing else needs to change week to week.
+ * which the Cinema component imports. Wikidata supplies each film's Letterboxd
+ * page. Nothing else needs to change week to week.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -62,6 +63,10 @@ async function mapLimit(items, limit, fn) {
 const tidy = (s) => (s || '').replace(/\s+/g, ' ').trim();
 const slugFromUrl = (url) => url.replace(/\/+$/, '').split('/').pop();
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** IMDb id from the page's own IMDb link, if it has one. */
+const imdbIdFrom = (root) =>
+  root.querySelector('a[href*="imdb.com/title/"]')?.getAttribute('href').match(/tt\d+/)?.[0];
 
 /** Build the { cinema, cinemaSlug, openAir, sessions } screening list from a date→Set<time> map per cinema. */
 function buildScreenings(byCinema) {
@@ -198,6 +203,7 @@ function tgParseFilm(root, url) {
     director,
     cast,
     poster: meta('og:image') || undefined,
+    imdbId: imdbIdFrom(root),
     url,
     cinemas: screenings.map((s) => s.cinema),
     screenings,
@@ -387,6 +393,7 @@ function arParseFilm(root, url) {
     director,
     cast,
     poster,
+    imdbId: imdbIdFrom(root),
     url,
     cinemas: screenings.map((s) => s.cinema),
     screenings,
@@ -434,6 +441,77 @@ async function collectFilms(urls, parseFn) {
     })
   ).filter(Boolean);
   return films;
+}
+
+// ----------------------------------------------------------------- Letterboxd links
+// Letterboxd blocks scripts, but Wikidata lists its film slugs. All films are
+// matched in two queries; any left without a match fall back to a search link.
+
+const WIKIDATA_URL = 'https://query.wikidata.org/sparql';
+const LABEL_LANGS = ['en', 'mul', 'el', 'fr', 'de', 'es', 'it'];
+
+async function wikidata(query) {
+  const res = await fetch(WIKIDATA_URL, {
+    method: 'POST',
+    headers: { 'User-Agent': 'devHub-cinema-scraper/1.0', Accept: 'application/sparql-results+json' },
+    body: new URLSearchParams({ query }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`Wikidata HTTP ${res.status}`);
+  return (await res.json()).results.bindings.map((row) =>
+    Object.fromEntries(Object.entries(row).map(([key, cell]) => [key, cell.value])),
+  );
+}
+
+const normTitle = (t) => stripAccents(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Titles to look a film up by, in the spellings Wikidata is likely to use (labels are case-sensitive). */
+function lookupTitles(film) {
+  return [...(film.originalTitle ?? '').split(' / '), film.title]
+    .map((t) => t.replace(/\s*-\d{4}$/, '').replace(/’/g, "'").trim())
+    .filter(Boolean)
+    .flatMap((t) => {
+      const lower = t.toLowerCase();
+      const sentence = lower[0].toUpperCase() + lower.slice(1);
+      const titleCase = lower.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+      return [t, sentence, titleCase];
+    });
+}
+
+/** Best match first: has a Letterboxd page, then nearest release year, then best known. */
+function bestMatch(film, rows) {
+  const titles = new Set(lookupTitles(film).map(normTitle));
+  const yearGap = (row) => (film.year ? Math.abs(row.year - film.year) : 0);
+  return rows
+    .filter((row) => titles.has(normTitle(row.label)) && yearGap(row) <= 1)
+    .sort((a, b) => !!b.slug - !!a.slug || yearGap(a) - yearGap(b) || b.links - a.links)[0];
+}
+
+async function addLetterboxd(films) {
+  const quote = (v) => JSON.stringify(v);
+  const labels = [...new Set(films.filter((f) => !f.imdbId).flatMap(lookupTitles))]
+    .flatMap((t) => LABEL_LANGS.map((lang) => `${quote(t)}@${lang}`));
+  const imdbIds = films.filter((f) => f.imdbId).map((f) => quote(f.imdbId));
+
+  const [byTitle, byImdb] = await Promise.all([
+    wikidata(`SELECT ?label ?imdb ?slug ?links (YEAR(?date) AS ?year) WHERE {
+      VALUES ?label { ${labels.join(' ')} }
+      ?film rdfs:label|skos:altLabel ?label; wdt:P345 ?imdb; wikibase:sitelinks ?links.
+      FILTER(STRSTARTS(?imdb, "tt"))
+      OPTIONAL { ?film wdt:P6127 ?slug } OPTIONAL { ?film wdt:P577 ?date }
+    }`),
+    wikidata(`SELECT ?imdb ?slug WHERE {
+      VALUES ?imdb { ${imdbIds.join(' ')} }
+      ?film wdt:P345 ?imdb; wdt:P6127 ?slug.
+    }`),
+  ]);
+
+  for (const film of films) {
+    const match = film.imdbId ? byImdb.find((row) => row.imdb === film.imdbId) : bestMatch(film, byTitle);
+    film.imdbId ??= match?.imdb;
+    film.letterboxd = match?.slug;
+  }
+  console.log(`\n[Letterboxd] Found ${films.filter((f) => f.letterboxd).length} of ${films.length} film pages.`);
 }
 
 // ----------------------------------------------------------------- output
@@ -487,6 +565,8 @@ async function main() {
   if (!films.length) throw new Error('No films scraped from any source — aborting write.');
 
   films.sort((a, b) => a.title.localeCompare(b.title, 'el') || a.city.localeCompare(b.city, 'el'));
+
+  await addLetterboxd(films).catch((err) => console.warn(`\nNo Letterboxd pages, using search links: ${err.message}`));
 
   writeDataFile(films);
   const byCity = labels.map((c) => `${films.filter((f) => f.city === c).length} ${c}`).join(', ');

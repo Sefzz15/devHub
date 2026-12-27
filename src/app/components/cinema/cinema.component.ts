@@ -150,6 +150,16 @@ export class CinemaComponent {
     ].filter(Boolean).join(' · ');
   }
 
+  /** The film's own page when it is known (this also opens the mobile app on it), otherwise a search. */
+  letterboxdUrl(film: IFilm): string {
+    if (film.letterboxd) return `https://letterboxd.com/film/${film.letterboxd}/`;
+    if (film.imdbId) return `https://letterboxd.com/imdb/${film.imdbId}/`;
+    // Titles can be "Original / English" (the English one searches best) or end in "-1994".
+    // The year is left out: the sources sometimes get it wrong, and then nothing is found.
+    const title = (film.originalTitle ?? film.title).split(' / ').at(-1)!.replace(/\s*-\d{4}$/, '');
+    return `https://letterboxd.com/search/films/${encodeURIComponent(title)}/`;
+  }
+
   cityLabel(city: string): string {
     const key = CITY_KEYS[city];
     return key ? this._translation.translate(key) : city;
